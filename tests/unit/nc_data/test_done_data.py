@@ -12,6 +12,7 @@ from neuracore_types.importer.data_config import DataFormat, MappingItem
 from neuracore_types.nc_data import (
     DATA_TYPE_CONTENT_MAPPING,
     DATA_TYPE_TO_NC_DATA_CLASS,
+    TARGET_OUTPUT_DATA_TYPES,
     DataType,
 )
 from neuracore_types.nc_data.done_data import DoneDataImportConfig
@@ -102,6 +103,10 @@ class TestDoneDataRegistration:
         assert DATA_TYPE_TO_NC_DATA_CLASS[DataType.DONE] is DoneData
         assert DATA_TYPE_TO_BATCHED_NC_DATA_CLASS[DataType.DONE] is BatchedDoneData
         assert DATA_TYPE_CONTENT_MAPPING[DataType.DONE] == "JSON"
+
+    def test_done_is_a_target_output(self):
+        """Test DONE targets align with the input timestep, not the next one."""
+        assert DataType.DONE in TARGET_OUTPUT_DATA_TYPES
 
     def test_import_config_converts_to_scalar(self):
         """Test the import transforms turn a numpy flag into a scalar."""
