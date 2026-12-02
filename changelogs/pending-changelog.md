@@ -10,3 +10,5 @@ Example: "This release adds support for multi-GPU training and improves streamin
 ## Summary
 
 <!-- Append your summary here -->
+
+`DONE` is now in `TARGET_OUTPUT_DATA_TYPES`, so a training sample's done target starts at the input timestep instead of the next one. Policies that predict the current step's done flag were trained on the following step's flag and learned to signal done one step early.
