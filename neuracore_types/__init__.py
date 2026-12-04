@@ -25,4 +25,4 @@ except ImportError:
 if TORCH_AVAILABLE:
     from neuracore_types.batched_nc_data import *  # noqa: F403
 
-__version__ = "17.1.0"
+__version__ = "18.0.0"
