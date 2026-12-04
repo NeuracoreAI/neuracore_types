@@ -273,12 +273,14 @@ class BaseRecodingUpdatePayload(BaseModel):
 
     recording_id: str
     robot_id: str
-    instance: NonNegativeInt
+    # None for an imported recording, which has no robot instance.
+    instance: NonNegativeInt | None = None
 
 
 class RecordingStartPayload(BaseRecodingUpdatePayload):
     """Payload for recording start notifications."""
 
+    instance: NonNegativeInt
     created_by: str
     dataset_ids: list[str] = Field(
         default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
@@ -294,6 +296,7 @@ class RecordingStartPayload(BaseRecodingUpdatePayload):
 class RecordingStopPayload(BaseRecodingUpdatePayload):
     """Payload for recording stop notifications."""
 
+    instance: NonNegativeInt
     end_time: float
 
 
