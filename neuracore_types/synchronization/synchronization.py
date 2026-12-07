@@ -24,6 +24,10 @@ class SynchronizationDetails(BaseModel):
             the start of the episode while every joint position stays within
             this threshold of its value in the first frame. None disables the
             trimming. Only applies when joint positions are synchronized.
+        synthesize_done_tail_s: If set, a recording that never logged DONE gets
+            a synthesized done flag before synchronization: done for its last
+            this many seconds and not done before that. None leaves DONE as
+            logged. A recording that logged DONE is never changed.
     """
 
     frequency: int
@@ -39,6 +43,9 @@ class SynchronizationDetails(BaseModel):
     )
     trim_no_movement_at_start_threshold: float | None = Field(
         default=None, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    synthesize_done_tail_s: float | None = Field(
+        default=None, gt=0, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
     model_config = ConfigDict(frozen=True, json_schema_extra=fix_required_with_defaults)
@@ -77,4 +84,5 @@ class SynchronizationDetails(BaseModel):
             self.allow_duplicates,
             self.trim_start_end,
             self.trim_no_movement_at_start_threshold,
+            self.synthesize_done_tail_s,
         ))
