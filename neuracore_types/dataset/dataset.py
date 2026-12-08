@@ -12,6 +12,22 @@ from neuracore_types.utils.pydantic_to_ts import (
     fix_required_with_defaults,
 )
 
+# Bytes of one sensor, keyed by codec value. RGB uses the codec value.
+# Point clouds use an empty string. Depth is the lossless.bin archive, so
+# its key is not a video codec and does not change which file was measured.
+MediaCodecBytes = dict[str, int]
+# Cache-file bytes for one data type, keyed by sensor name.
+MediaSensorBytes = dict[str, MediaCodecBytes]
+# Cache-file bytes for a dataset, keyed by data type. Disk estimates read
+# this instead of loading every recording.
+DatasetMediaSizeBytes = dict[DataType, MediaSensorBytes]
+
+# trace.json bytes for one data type, keyed by sensor name.
+TraceJsonSensorBytes = dict[str, int]
+# trace.json bytes for a dataset, keyed by data type. Covers every data
+# type, because training reads each selected sensor's trace.json.
+DatasetTraceJsonSizeBytes = dict[DataType, TraceJsonSensorBytes]
+
 
 class PaginationDirection(str, Enum):
     """Direction to walk the keyset cursor when listing recordings.
@@ -230,6 +246,16 @@ class Dataset(BaseModel):
         num_demonstrations: Total number of demonstrations.
         total_duration_seconds: Total duration of all demonstrations.
         size_bytes: Total size of all demonstrations.
+        media_size_bytes: Cache-file bytes for RGB, depth, and point-cloud
+            sensors, summed across the dataset. See DatasetMediaSizeBytes.
+            Updated on add and remove the same way as size_bytes. Empty means
+            the dataset has no media sensors, or the sizes have not been
+            summed yet and the disk estimate will rebuild them.
+        trace_json_size_bytes: trace.json bytes for every sensor, summed
+            across the dataset. See DatasetTraceJsonSizeBytes. Updated on add
+            and remove the same way as size_bytes. Empty means the dataset has
+            no recordings, or the sizes have not been summed yet and the disk
+            estimate will rebuild them.
         is_shared: Whether the dataset is shared with other users.
         metadata: Additional arbitrary metadata.
         synced_dataset_ids: List of synced dataset IDs in this dataset.
@@ -260,6 +286,12 @@ class Dataset(BaseModel):
         default=0.0, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
     size_bytes: int = Field(default=0, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
+    media_size_bytes: DatasetMediaSizeBytes = Field(
+        default_factory=dict, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    trace_json_size_bytes: DatasetTraceJsonSizeBytes = Field(
+        default_factory=dict, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
     is_shared: bool = Field(default=False, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
     metadata: dict[str, Any] = Field(
         default_factory=dict, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG

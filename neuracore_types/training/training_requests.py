@@ -51,6 +51,19 @@ class EstimateDiskSizeRequest(BaseModel):
     algorithm_id: str | None = None
     input_cross_embodiment_description: CrossEmbodimentDescription | None = None
     output_cross_embodiment_description: CrossEmbodimentDescription | None = None
+    epochs: int | None = None
+    """Epochs this job will train after any checkpoint it continues from.
+
+    Milestone checkpoints are kept for the whole run. None uses the training
+    default. When ``resume_from_job_id`` is set, this count is added to that
+    checkpoint's epoch.
+    """
+    resume_from_job_id: str | None = None
+    """Job whose latest checkpoint is downloaded before training.
+
+    The estimate keeps that file and numbers new checkpoints from its epoch.
+    None trains from scratch.
+    """
 
 
 class EstimateDiskSizeResponse(BaseModel):
