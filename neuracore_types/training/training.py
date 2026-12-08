@@ -81,6 +81,12 @@ class ModelInitDescription(BaseModel):
 
     input_dataset_statistics: dict[DataType, list[NCDataStatsUnion]]
     output_dataset_statistics: dict[DataType, list[NCDataStatsUnion]]
+    input_observation_horizon: int = Field(
+        default=1, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    input_observation_stride: int = Field(
+        default=1, ge=1, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
     output_prediction_horizon: int = Field(
         default=1, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
