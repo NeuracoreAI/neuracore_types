@@ -84,6 +84,9 @@ class ModelInitDescription(BaseModel):
     output_prediction_horizon: int = Field(
         default=1, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
+    frequency: float = Field(
+        default=10.0, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
 
     model_config = ConfigDict(
         json_schema_extra=fix_required_with_defaults,
