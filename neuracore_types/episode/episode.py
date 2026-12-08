@@ -298,6 +298,12 @@ class Codec(str, Enum):
 
 
 VIDEO_DATA_TYPES = (DataType.RGB_IMAGES, DataType.DEPTH_IMAGES)
+# Modalities whose cache-file bytes are persisted on Recording.media_size_bytes.
+MEDIA_DATA_TYPES = frozenset({
+    DataType.RGB_IMAGES,
+    DataType.DEPTH_IMAGES,
+    DataType.POINT_CLOUDS,
+})
 
 
 class RecordingSourceType(str, Enum):
@@ -371,6 +377,12 @@ class Recording(BaseModel):
             finalize. Lets synchronization locate every trace
             (recordings/{id}/{data_type}/{sensor}/trace.json) without listing the
             bucket. Empty for recordings finalized before this field existed.
+        media_size_bytes: Byte count of the file training caches for each
+            media sensor (RGB, depth, point cloud), keyed by data type and
+            sensor name. RGB is the video training decodes. Point clouds are
+            the sensor files other than trace.json. Depth is the lossless.bin
+            archive. Used for training disk estimates. Empty for recordings
+            finalized before this field existed or recordings with no media.
         deleted: Whether the recording has been deleted
         encoding: Codec used per sensor, nested under DataType, captured at
             finalize. Sensors under the same DataType may hold different
@@ -417,6 +429,9 @@ class Recording(BaseModel):
         default_factory=set, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
     sensor_manifest: dict[DataType, list[str]] = Field(
+        default_factory=dict, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    media_size_bytes: dict[DataType, dict[str, int]] = Field(
         default_factory=dict, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
     deleted: bool = Field(default=False, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
@@ -484,8 +499,8 @@ class Recording(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _validate_encoding_data_types(self) -> "Recording":
-        """Ensure encoding only references data types present and video-capable."""
+    def _validate_sensor_maps(self) -> "Recording":
+        """Ensure encoding and media sizes only use valid data types."""
         unknown_data_types = set(self.encoding) - self.data_types
         if unknown_data_types:
             raise ValueError(
@@ -506,6 +521,18 @@ class Recording(BaseModel):
                     "Recording.encoding is populated but missing entries for "
                     f"camera data types: {missing}"
                 )
+        unknown_media_size_bytes = set(self.media_size_bytes) - self.data_types
+        if unknown_media_size_bytes:
+            raise ValueError(
+                "Recording.media_size_bytes has entries for data types not present "
+                f"in data_types: {unknown_media_size_bytes}"
+            )
+        non_media_data_types = set(self.media_size_bytes) - MEDIA_DATA_TYPES
+        if non_media_data_types:
+            raise ValueError(
+                "Recording.media_size_bytes has entries for data types that are not "
+                f"media data types: {non_media_data_types}"
+            )
         return self
 
 
