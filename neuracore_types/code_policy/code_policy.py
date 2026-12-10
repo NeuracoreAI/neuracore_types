@@ -61,6 +61,7 @@ class CodePolicyJob(BaseModel):
         model: The provider's model id.
         candidate_count: How many programs were generated independently.
         horizon: How many future action rows each prediction returns.
+        frequency: Rate in Hz at which the demonstrations were synchronized.
         input_data_types: Observation streams the program may read.
         output_data_types: Action streams each predicted row contains.
         input_cross_embodiment_description: Per-robot sensor names for inputs.
@@ -86,6 +87,7 @@ class CodePolicyJob(BaseModel):
     model: str
     candidate_count: int
     horizon: int
+    frequency: int = Field(default=50, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
     input_data_types: list[DataType]
     output_data_types: list[DataType]
     input_cross_embodiment_description: dict[str, dict[str, dict[str, str]]] = Field(

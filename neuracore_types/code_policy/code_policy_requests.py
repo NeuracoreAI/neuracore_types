@@ -14,6 +14,7 @@ from neuracore_types.training.training import PolicyRolloutsResponse
 
 MAX_CANDIDATES = 20
 MAX_HORIZON = 64
+ALLOWED_FREQUENCIES = frozenset(range(5, 101, 5))
 
 
 class CodePolicyJobRequest(BaseModel):
@@ -29,6 +30,7 @@ class CodePolicyJobRequest(BaseModel):
             the Claude Code CLI login on the machine that runs the job.
         candidate_count: How many programs to generate. At least one.
         horizon: Action rows each prediction returns. At least one.
+        frequency: Synchronization rate in Hz. One of 5, 10, ..., 100.
         input_data_types: Observation streams. At least one.
         output_data_types: Action streams. At least one.
         input_cross_embodiment_description: Per-robot names of the input sensors.
@@ -42,6 +44,7 @@ class CodePolicyJobRequest(BaseModel):
     api_key: str = ""
     candidate_count: int = Field(default=3, ge=1, le=MAX_CANDIDATES)
     horizon: int = Field(default=16, ge=1, le=MAX_HORIZON)
+    frequency: int = 50
     input_data_types: list[DataType] = Field(min_length=1)
     output_data_types: list[DataType] = Field(min_length=1)
     input_cross_embodiment_description: dict[str, dict[str, dict[str, str]]] = Field(
@@ -53,6 +56,8 @@ class CodePolicyJobRequest(BaseModel):
 
     @model_validator(mode="after")
     def _key_required_for_openai(self) -> "CodePolicyJobRequest":
+        if self.frequency not in ALLOWED_FREQUENCIES:
+            raise ValueError("Frequency must be from 5 to 100 Hz in steps of 5.")
         if self.provider is not CodePolicyProvider.ANTHROPIC and not self.api_key:
             raise ValueError("Enter the API key")
         return self
