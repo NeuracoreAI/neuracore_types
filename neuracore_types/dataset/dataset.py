@@ -106,6 +106,9 @@ class SynchronizedDataset(BaseModel):
         trim_no_movement_at_start_threshold: Threshold below which leading
             frames without joint movement were dropped, or None if the
             dataset was synchronized without that trimming.
+        synthesize_done_tail_s: Length in seconds of the done flag made up for
+            recordings that never logged DONE, or None if the dataset was
+            synchronized without synthesizing it.
     """
 
     id: str
@@ -125,6 +128,7 @@ class SynchronizedDataset(BaseModel):
     allow_duplicates: bool
     trim_start_end: bool = True
     trim_no_movement_at_start_threshold: float | None = None
+    synthesize_done_tail_s: float | None = None
 
 
 class SynchronizationProgress(BaseModel):

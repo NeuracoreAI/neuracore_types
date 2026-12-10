@@ -10,3 +10,5 @@ Example: "This release adds support for multi-GPU training and improves streamin
 ## Summary
 
 <!-- Append your summary here -->
+
+`SynchronizationDetails` has a new `synthesize_done_tail_s` setting (default `None`). When set, a recording that never logged `DONE` gets a done flag made up before synchronization: done for its last `synthesize_done_tail_s` seconds and not done before. Recordings that logged `DONE` are unchanged. The value is part of the hash, so datasets synchronized with different values are kept apart.
