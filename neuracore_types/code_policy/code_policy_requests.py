@@ -1,0 +1,146 @@
+"""Requests and responses for the code policy API."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from neuracore_types.code_policy.code_policy import (
+    CodePolicyCandidateReport,
+    CodePolicyJobStatus,
+    CodePolicyProvider,
+)
+from neuracore_types.nc_data import DataType
+from neuracore_types.training.training import PolicyRolloutsResponse
+
+MAX_CANDIDATES = 20
+MAX_HORIZON = 64
+
+
+class CodePolicyJobRequest(BaseModel):
+    """What the wizard sends to start a code policy job.
+
+    Attributes:
+        name: Name for the job.
+        dataset_id: Dataset the policy is compiled from.
+        provider: Coding agent provider.
+        model: The provider's model id.
+        api_key: The provider key. Stored as an organization secret and never
+            returned by a later read. Empty for Anthropic means the worker uses
+            the Claude Code CLI login on the machine that runs the job.
+        candidate_count: How many programs to generate. At least one.
+        horizon: Action rows each prediction returns. At least one.
+        input_data_types: Observation streams. At least one.
+        output_data_types: Action streams. At least one.
+        input_cross_embodiment_description: Per-robot names of the input sensors.
+        output_cross_embodiment_description: Per-robot names of the output sensors.
+    """
+
+    name: str = Field(min_length=1)
+    dataset_id: str = Field(min_length=1)
+    provider: CodePolicyProvider
+    model: str = Field(min_length=1)
+    api_key: str = ""
+    candidate_count: int = Field(default=3, ge=1, le=MAX_CANDIDATES)
+    horizon: int = Field(default=16, ge=1, le=MAX_HORIZON)
+    input_data_types: list[DataType] = Field(min_length=1)
+    output_data_types: list[DataType] = Field(min_length=1)
+    input_cross_embodiment_description: dict[str, dict[str, dict[str, str]]] = Field(
+        default_factory=dict
+    )
+    output_cross_embodiment_description: dict[str, dict[str, dict[str, str]]] = Field(
+        default_factory=dict
+    )
+
+    @model_validator(mode="after")
+    def _key_required_for_openai(self) -> "CodePolicyJobRequest":
+        if self.provider is not CodePolicyProvider.ANTHROPIC and not self.api_key:
+            raise ValueError("Enter the API key")
+        return self
+
+
+class InternalStartCodePolicyJobRequest(BaseModel):
+    """Task payload that provisions the machine for a code policy job.
+
+    Attributes:
+        org_id: Organization the job belongs to.
+        user_id: User the machine's API key is minted for.
+        job_id: The job to start.
+    """
+
+    org_id: str
+    user_id: str
+    job_id: str
+
+
+class CodePolicyFrame(BaseModel):
+    """One timestep the coding agent and the scorer both see.
+
+    Attributes:
+        frame: Index of this timestep in the downsampled recording.
+        inputs: Current sample, keyed by data type then sensor. A scalar is a
+            one-element list.
+        outputs: The following horizon of samples, in the same shape, with one
+            list per future step.
+    """
+
+    frame: int
+    inputs: dict[str, dict[str, list[float]]]
+    outputs: dict[str, dict[str, list[list[float]]]]
+
+
+class CodePolicyRecording(BaseModel):
+    """One recording reduced to the sensors the job selected.
+
+    Attributes:
+        recording_id: The recording.
+        recording_name: Display name.
+        robot_id: The robot the recording is of. Empty when it has none.
+        frames: Downsampled timesteps that have a full horizon of outputs.
+    """
+
+    recording_id: str
+    recording_name: str
+    robot_id: str
+    frames: list[CodePolicyFrame]
+
+
+class CodePolicyEpisodes(BaseModel):
+    """The demonstrations a code policy job compiles and scores.
+
+    Attributes:
+        recordings: Every recording the job could read, in list order. The job
+            holds the last portion out while choosing a candidate.
+    """
+
+    recordings: list[CodePolicyRecording]
+
+
+class CodePolicySource(BaseModel):
+    """The program a finished job kept.
+
+    Attributes:
+        source: The Python source of the winning policy.
+    """
+
+    source: str
+
+
+class CodePolicyCompleteRequest(BaseModel):
+    """What the worker reports when generation finishes.
+
+    Attributes:
+        status: Completed or failed.
+        error: Why the job failed, when it did.
+        policy_source: The program that was kept.
+        selected_candidate: Which candidate that program was.
+        candidates: One row per attempt.
+        rollouts: Open-loop predictions for each candidate that ran. The epoch
+            is the candidate index.
+    """
+
+    status: Literal[CodePolicyJobStatus.COMPLETED, CodePolicyJobStatus.FAILED]
+    error: str | None = None
+    policy_source: str | None = None
+    selected_candidate: int | None = None
+    candidates: list[CodePolicyCandidateReport] = Field(default_factory=list)
+    rollouts: list[PolicyRolloutsResponse] = Field(default_factory=list)
