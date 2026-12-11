@@ -86,11 +86,14 @@ class CodePolicyFrame(BaseModel):
             one-element list.
         outputs: The following horizon of samples, in the same shape, with one
             list per future step.
+        held_out: Whether this step is kept out of fitting. Set for the last
+            fifth of a dataset that has one recording.
     """
 
     frame: int
     inputs: dict[str, dict[str, list[float]]]
     outputs: dict[str, dict[str, list[list[float]]]]
+    held_out: bool = False
 
 
 class CodePolicyRecording(BaseModel):
@@ -125,9 +128,17 @@ class CodePolicySource(BaseModel):
 
     Attributes:
         source: The Python source of the winning policy.
+        fit_source: The fitting script that imports features from the policy.
+        parameters: The fitted constants, as JSON text.
+        fit_report: The seven checks and the worker's own numbers, as JSON text.
+        readme: The English account of goals, features, and limits.
     """
 
     source: str
+    fit_source: str = ""
+    parameters: str = ""
+    fit_report: str = ""
+    readme: str = ""
 
 
 class CodePolicyCompleteRequest(BaseModel):
@@ -137,6 +148,10 @@ class CodePolicyCompleteRequest(BaseModel):
         status: Completed or failed.
         error: Why the job failed, when it did.
         policy_source: The program that was kept.
+        fit_source: The fitting script.
+        parameters: The fitted constants, as JSON text.
+        fit_report: The seven checks and the worker's own numbers, as JSON text.
+        readme: The English account of goals, features, and limits.
         selected_candidate: Which candidate that program was.
         candidates: One row per attempt.
         rollouts: Open-loop predictions for each candidate that ran. The epoch
@@ -146,6 +161,10 @@ class CodePolicyCompleteRequest(BaseModel):
     status: Literal[CodePolicyJobStatus.COMPLETED, CodePolicyJobStatus.FAILED]
     error: str | None = None
     policy_source: str | None = None
+    fit_source: str | None = None
+    parameters: str | None = None
+    fit_report: str | None = None
+    readme: str | None = None
     selected_candidate: int | None = None
     candidates: list[CodePolicyCandidateReport] = Field(default_factory=list)
     rollouts: list[PolicyRolloutsResponse] = Field(default_factory=list)
