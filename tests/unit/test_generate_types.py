@@ -71,6 +71,19 @@ def test_import_session_types_are_generated(generated_dir, interface, declaratio
     assert f"  {declaration}" in _interface_body(typescript, interface).splitlines()
 
 
+@pytest.mark.parametrize(
+    ("interface", "declaration"),
+    [
+        ("TrainingJob", "runs_locally: boolean;"),
+        ("LocalTrainingJobRequest", "algorithm_id: string;"),
+        ("LocalTrainingJobRequest", "synchronization_details: SynchronizationDetails;"),
+    ],
+)
+def test_local_training_job_types_are_generated(generated_dir, interface, declaration):
+    typescript = (generated_dir / "neuracore_types.ts").read_text()
+    assert f"  {declaration}" in _interface_body(typescript, interface).splitlines()
+
+
 def test_index_re_exports_constants(generated_dir):
     index = (generated_dir / "index.ts").read_text()
     assert "export * from './constants';" in index.splitlines()
