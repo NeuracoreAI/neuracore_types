@@ -141,6 +141,22 @@ class CodePolicySource(BaseModel):
     readme: str = ""
 
 
+class CodePolicyRolloutImage(BaseModel):
+    """JPEG of one camera frame a saved rollout point saw.
+
+    Attributes:
+        recording_id: The recording the frame is in.
+        frame: The sync point's frame index.
+        camera: Camera name.
+        jpeg: Base64-encoded JPEG bytes.
+    """
+
+    recording_id: str
+    frame: int
+    camera: str
+    jpeg: str
+
+
 class CodePolicyCompleteRequest(BaseModel):
     """What the worker reports when generation finishes.
 
@@ -156,6 +172,7 @@ class CodePolicyCompleteRequest(BaseModel):
         candidates: One row per attempt.
         rollouts: Open-loop predictions for each candidate that ran. The epoch
             is the candidate index.
+        rollout_images: The RGB frame each saved point saw, one JPEG per camera.
     """
 
     status: Literal[CodePolicyJobStatus.COMPLETED, CodePolicyJobStatus.FAILED]
@@ -168,3 +185,4 @@ class CodePolicyCompleteRequest(BaseModel):
     selected_candidate: int | None = None
     candidates: list[CodePolicyCandidateReport] = Field(default_factory=list)
     rollouts: list[PolicyRolloutsResponse] = Field(default_factory=list)
+    rollout_images: list[CodePolicyRolloutImage] = Field(default_factory=list)
