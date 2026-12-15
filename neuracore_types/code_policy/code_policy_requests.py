@@ -27,10 +27,11 @@ class CodePolicyJobRequest(BaseModel):
         provider: Coding agent provider.
         model: The provider's model id.
         effort: Claude reasoning effort. Empty keeps the model's own default.
-            OpenAI ignores it.
+            OpenAI and Qwen ignore it.
         api_key: The provider key. Stored as an organization secret and never
             returned by a later read. Empty for Anthropic means the worker uses
-            the Claude Code CLI login on the machine that runs the job.
+            the Claude Code CLI login on the machine that runs the job. OpenAI
+            and Qwen require a key.
         candidate_count: How many programs to generate. At least one.
         horizon: Action rows each prediction returns. At least one.
         frequency: Synchronization rate in Hz. One of 5, 10, ..., 100.

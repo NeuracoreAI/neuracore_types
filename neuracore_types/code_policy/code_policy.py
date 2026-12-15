@@ -16,6 +16,7 @@ class CodePolicyProvider(str, Enum):
 
     ANTHROPIC = "anthropic"
     OPENAI = "openai"
+    QWEN = "qwen"
 
 
 class CodePolicyEffort(str, Enum):
