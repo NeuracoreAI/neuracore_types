@@ -161,6 +161,29 @@ class CodePolicyRolloutImage(BaseModel):
     jpeg: str
 
 
+class CodePolicyOutputRequest(BaseModel):
+    """Model files the worker stores before the job finishes.
+
+    Any field may be missing. An empty field does not remove a file that was
+    stored earlier.
+
+    Attributes:
+        policy_source: The program written so far.
+        fit_source: The fitting script.
+        parameters: The fitted constants, as JSON text.
+        fit_report: The checks, as JSON text.
+        readme: The English account of goals, features, and limits.
+        check_figures: PNG or JPEG bytes, base64, keyed by a checks/ path.
+    """
+
+    policy_source: str | None = None
+    fit_source: str | None = None
+    parameters: str | None = None
+    fit_report: str | None = None
+    readme: str | None = None
+    check_figures: dict[str, str] = Field(default_factory=dict)
+
+
 class CodePolicyCompleteRequest(BaseModel):
     """What the worker reports when generation finishes.
 
