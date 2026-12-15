@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from neuracore_types.code_policy.code_policy import (
     CodePolicyCandidateReport,
+    CodePolicyEffort,
     CodePolicyJobStatus,
     CodePolicyProvider,
 )
@@ -25,6 +26,8 @@ class CodePolicyJobRequest(BaseModel):
         dataset_id: Dataset the policy is compiled from.
         provider: Coding agent provider.
         model: The provider's model id.
+        effort: Claude reasoning effort. Empty keeps the model's own default.
+            OpenAI ignores it.
         api_key: The provider key. Stored as an organization secret and never
             returned by a later read. Empty for Anthropic means the worker uses
             the Claude Code CLI login on the machine that runs the job.
@@ -41,6 +44,7 @@ class CodePolicyJobRequest(BaseModel):
     dataset_id: str = Field(min_length=1)
     provider: CodePolicyProvider
     model: str = Field(min_length=1)
+    effort: CodePolicyEffort | None = None
     api_key: str = ""
     candidate_count: int = Field(default=3, ge=1, le=MAX_CANDIDATES)
     horizon: int = Field(default=16, ge=1, le=MAX_HORIZON)
