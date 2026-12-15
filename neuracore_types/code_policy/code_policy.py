@@ -18,6 +18,19 @@ class CodePolicyProvider(str, Enum):
     OPENAI = "openai"
 
 
+class CodePolicyEffort(str, Enum):
+    """How much a Claude model thinks while it writes a policy.
+
+    Empty on a job means the model's own default.
+    """
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    XHIGH = "xhigh"
+    MAX = "max"
+
+
 class CodePolicyJobStatus(str, Enum):
     """Lifecycle of a code policy job."""
 
@@ -59,6 +72,7 @@ class CodePolicyJob(BaseModel):
         created_by: The user who created the job.
         provider: Which coding agent wrote the program.
         model: The provider's model id.
+        effort: Claude reasoning effort. Empty keeps the model's own default.
         candidate_count: How many programs were generated independently.
         horizon: How many future action rows each prediction returns.
         frequency: Rate in Hz at which the demonstrations were synchronized.
@@ -85,6 +99,7 @@ class CodePolicyJob(BaseModel):
     created_by: str
     provider: CodePolicyProvider
     model: str
+    effort: CodePolicyEffort | None = None
     candidate_count: int
     horizon: int
     frequency: int = Field(default=50, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
