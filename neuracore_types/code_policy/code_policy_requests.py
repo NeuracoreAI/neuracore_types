@@ -131,7 +131,10 @@ class CodePolicySource(BaseModel):
         fit_source: The fitting script that imports features from the policy.
         parameters: The fitted constants, as JSON text.
         fit_report: The seven checks and the worker's own numbers, as JSON text.
+            A check may name figure files and numeric series.
         readme: The English account of goals, features, and limits.
+        check_figures: Download URL of each saved figure, keyed by the path in
+            the report. Empty when the checker saved none.
     """
 
     source: str
@@ -139,6 +142,7 @@ class CodePolicySource(BaseModel):
     parameters: str = ""
     fit_report: str = ""
     readme: str = ""
+    check_figures: dict[str, str] = Field(default_factory=dict)
 
 
 class CodePolicyRolloutImage(BaseModel):
@@ -173,6 +177,8 @@ class CodePolicyCompleteRequest(BaseModel):
         rollouts: Open-loop predictions for each candidate that ran. The epoch
             is the candidate index.
         rollout_images: The RGB frame each saved point saw, one JPEG per camera.
+        check_figures: PNG or JPEG bytes, base64, keyed by a checks/ path.
+            Empty when the checker saved no image.
     """
 
     status: Literal[CodePolicyJobStatus.COMPLETED, CodePolicyJobStatus.FAILED]
@@ -186,3 +192,4 @@ class CodePolicyCompleteRequest(BaseModel):
     candidates: list[CodePolicyCandidateReport] = Field(default_factory=list)
     rollouts: list[PolicyRolloutsResponse] = Field(default_factory=list)
     rollout_images: list[CodePolicyRolloutImage] = Field(default_factory=list)
+    check_figures: dict[str, str] = Field(default_factory=dict)
