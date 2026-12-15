@@ -37,6 +37,7 @@ PYPI
 pyproject
 pytest
 pyyaml
+Qwen
 randn
 RLDS
 rotvec
