@@ -225,6 +225,9 @@ class TrainingJob(BaseModel):
         deleted: True if the job is marked for deletion and its resources are
             not yet removed.
         deleted_at: The time the job was marked for deletion, if applicable.
+        runs_locally: True if the job trains on the user's own machine. Such a
+            job has no cloud machine, and its training process reports when it
+            ends.
     """
 
     id: str
@@ -279,6 +282,9 @@ class TrainingJob(BaseModel):
     deleted: bool = Field(default=False, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
     deleted_at: datetime | None = Field(
         default=None, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    runs_locally: bool = Field(
+        default=False, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
     model_config = ConfigDict(json_schema_extra=fix_required_with_defaults)

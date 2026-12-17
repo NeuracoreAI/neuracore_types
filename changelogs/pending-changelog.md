@@ -10,3 +10,5 @@ Example: "This release adds support for multi-GPU training and improves streamin
 ## Summary
 
 <!-- Append your summary here -->
+
+- Add `LocalTrainingJobRequest` and `TrainingJob.runs_locally` for training jobs that run on the user's own machine.
