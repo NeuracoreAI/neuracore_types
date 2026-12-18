@@ -10,3 +10,5 @@ Example: "This release adds support for multi-GPU training and improves streamin
 ## Summary
 
 <!-- Append your summary here -->
+
+`PredictBody` is the shared request body for model predict: a JSON array of synchronized points, or one synchronized point for older clients.

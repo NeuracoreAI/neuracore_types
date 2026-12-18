@@ -1,8 +1,8 @@
 """Endpoint request models for deploying models."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, RootModel, model_validator
 
-from neuracore_types.episode import EmbodimentDescription
+from neuracore_types.episode import EmbodimentDescription, SynchronizedPoint
 from neuracore_types.training.training import GPUType
 
 
@@ -41,3 +41,22 @@ class DeploymentRequest(BaseModel):
     input_embodiment_description: EmbodimentDescription
     output_embodiment_description: EmbodimentDescription
     config: DeploymentConfig = Field(default_factory=DeploymentConfig)
+
+
+_SYNC_POINT_BODY_KEYS = frozenset({"timestamp", "timestamp_us", "robot_id", "data"})
+
+
+class PredictBody(RootModel[list[SynchronizedPoint] | SynchronizedPoint]):
+    """Predict request body: a window, or one SynchronizedPoint.
+
+    A JSON array is the observation window, oldest first. One JSON object is
+    the pre-window body. An object that is not a SynchronizedPoint is rejected.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_unrelated_object(cls, value: object) -> object:
+        """Reject a JSON object that is not a SynchronizedPoint."""
+        if isinstance(value, dict) and not _SYNC_POINT_BODY_KEYS.intersection(value):
+            raise ValueError("Expected a SynchronizedPoint or a list of them.")
+        return value
