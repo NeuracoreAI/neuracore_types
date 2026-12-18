@@ -1,8 +1,9 @@
 """Training request models."""
 
 from typing import Any
+from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from neuracore_types.episode.episode import CrossEmbodimentDescription
 from neuracore_types.hardware import GPUType
@@ -60,6 +61,9 @@ class LocalTrainingJobRequest(BaseModel):
             data types to names
         output_cross_embodiment_description: The robust mapping of robot to output
             data types to names
+        idempotency_key: A UUID string, one for each training run. A retried
+            registration with the same key gets the same job back. The model
+            changes the value to the canonical lowercase form with hyphens.
     """
 
     dataset_id: str
@@ -69,6 +73,15 @@ class LocalTrainingJobRequest(BaseModel):
     synchronization_details: SynchronizationDetails
     input_cross_embodiment_description: CrossEmbodimentDescription
     output_cross_embodiment_description: CrossEmbodimentDescription
+    idempotency_key: str | None = None
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def normalize_idempotency_key(cls, v: str | None) -> str | None:
+        """Refuse a key that is not a UUID and return its canonical form."""
+        if v is None:
+            return v
+        return str(UUID(v))
 
 
 class EstimateDiskSizeRequest(BaseModel):
