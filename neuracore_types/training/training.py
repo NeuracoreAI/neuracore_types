@@ -23,6 +23,12 @@ from neuracore_types.utils.pydantic_to_ts import (
     fix_required_with_defaults,
 )
 
+LOCAL_TRAINING_RUN_LEASE_SECONDS = 300
+"""Seconds a local training run keeps its compute license with no run report.
+
+The SDK stops a run that cannot reach the backend for this long.
+"""
+
 
 class MetricsData(BaseModel):
     """Response model for metrics data.

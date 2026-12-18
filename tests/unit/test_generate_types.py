@@ -77,6 +77,7 @@ def test_import_session_types_are_generated(generated_dir, interface, declaratio
         ("TrainingJob", "runs_locally: boolean;"),
         ("LocalTrainingJobRequest", "algorithm_id: string;"),
         ("LocalTrainingJobRequest", "synchronization_details: SynchronizationDetails;"),
+        ("LocalTrainingJobRequest", "idempotency_key?: string | null;"),
     ],
 )
 def test_local_training_job_types_are_generated(generated_dir, interface, declaration):
