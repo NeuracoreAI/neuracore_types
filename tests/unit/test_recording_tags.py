@@ -8,9 +8,9 @@ from pydantic import ValidationError
 from neuracore_types import (
     FLAGGED_TAG_NAME,
     MAX_TAG_NAME_LENGTH,
-    QAFailureReason,
-    QAFinding,
     RecordingMetadata,
+    RecordingQAFailureReason,
+    RecordingQAFinding,
     RecordingTag,
     RecordingTagCount,
     RecordingTagRequest,
@@ -20,10 +20,16 @@ from neuracore_types import (
     qa_tags_from_findings,
 )
 
-STILL_MID_EARLY = QAFinding(reason=QAFailureReason.STILL_MID, start_time=1.0)
-STILL_MID_LATE = QAFinding(reason=QAFailureReason.STILL_MID, start_time=5.0)
-LARGE_GAPS = QAFinding(reason=QAFailureReason.LARGE_GAPS, start_time=3.0)
-NEVER_MOVED = QAFinding(reason=QAFailureReason.NEVER_MOVED)
+STILL_MID_EARLY = RecordingQAFinding(
+    reason=RecordingQAFailureReason.STILL_MID, start_time=1.0
+)
+STILL_MID_LATE = RecordingQAFinding(
+    reason=RecordingQAFailureReason.STILL_MID, start_time=5.0
+)
+LARGE_GAPS = RecordingQAFinding(
+    reason=RecordingQAFailureReason.LARGE_GAPS, start_time=3.0
+)
+NEVER_MOVED = RecordingQAFinding(reason=RecordingQAFailureReason.NEVER_MOVED)
 
 FLAGGED_TAG = RecordingTag(name=FLAGGED_TAG_NAME, source=RecordingTagSource.USER)
 REVIEW_TAG = RecordingTag(name="needs-review", source=RecordingTagSource.USER)
@@ -37,10 +43,12 @@ def qa_tag(reason, *findings):
     )
 
 
-STILL_MID_TAG = qa_tag(QAFailureReason.STILL_MID, STILL_MID_EARLY, STILL_MID_LATE)
-NEVER_MOVED_TAG = qa_tag(QAFailureReason.NEVER_MOVED, NEVER_MOVED)
-LARGE_GAPS_TAG = qa_tag(QAFailureReason.LARGE_GAPS, LARGE_GAPS)
-STILL_MID_EARLY_TAG = qa_tag(QAFailureReason.STILL_MID, STILL_MID_EARLY)
+STILL_MID_TAG = qa_tag(
+    RecordingQAFailureReason.STILL_MID, STILL_MID_EARLY, STILL_MID_LATE
+)
+NEVER_MOVED_TAG = qa_tag(RecordingQAFailureReason.NEVER_MOVED, NEVER_MOVED)
+LARGE_GAPS_TAG = qa_tag(RecordingQAFailureReason.LARGE_GAPS, LARGE_GAPS)
+STILL_MID_EARLY_TAG = qa_tag(RecordingQAFailureReason.STILL_MID, STILL_MID_EARLY)
 
 EMPTY_NAME_MESSAGE = "Tag name must not be empty"
 LONG_NAME_MESSAGE = f"Tag name must be at most {MAX_TAG_NAME_LENGTH} characters long"
@@ -135,7 +143,7 @@ def test_qa_tags_from_findings_groups_by_reason_in_reason_order():
     assert qa_tags_from_findings(findings) == [
         NEVER_MOVED_TAG,
         LARGE_GAPS_TAG,
-        qa_tag(QAFailureReason.STILL_MID, STILL_MID_LATE, STILL_MID_EARLY),
+        qa_tag(RecordingQAFailureReason.STILL_MID, STILL_MID_LATE, STILL_MID_EARLY),
     ]
 
 
@@ -196,7 +204,7 @@ def test_user_tag_added_after_qa_tags_stays_after_them():
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        (QAFailureReason.NEVER_MOVED.value, True),
+        (RecordingQAFailureReason.NEVER_MOVED.value, True),
         ("never_moved", False),
         ("LARGE_GAP", False),
         ("LARGE_GAPS_X", False),
@@ -210,7 +218,7 @@ def test_is_qa_tag_name_matches_failure_reason_values(name, expected):
 SAME_NAME_TAG_PAIRS = [
     (REVIEW_TAG, REVIEW_TAG),
     (REVIEW_TAG, RecordingTag(name="needs-review", source=RecordingTagSource.USER)),
-    (STILL_MID_EARLY_TAG, qa_tag(QAFailureReason.STILL_MID, STILL_MID_LATE)),
+    (STILL_MID_EARLY_TAG, qa_tag(RecordingQAFailureReason.STILL_MID, STILL_MID_LATE)),
     (STILL_MID_EARLY_TAG, STILL_MID_TAG),
 ]
 
@@ -280,13 +288,13 @@ def test_qa_failure_reasons_are_declared_in_display_order():
         INCONSISTENT_START_TIME INCONSISTENT_END_TIME STILL_MID STILL_LEADING
         STILL_TRAILING""".split()
 
-    assert [reason.value for reason in QAFailureReason] == expected
+    assert [reason.value for reason in RecordingQAFailureReason] == expected
 
 
 @pytest.mark.parametrize(
     ("name", "source", "description"),
     [
-        (QAFailureReason.NEVER_MOVED.value, "QA", "No movement detected"),
+        (RecordingQAFailureReason.NEVER_MOVED.value, "QA", "No movement detected"),
         ("needs-review", "USER", None),
         ("LARGE_GAP", "USER", None),
         ("never_moved", "USER", None),

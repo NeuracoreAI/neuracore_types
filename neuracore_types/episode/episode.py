@@ -239,7 +239,7 @@ class EpisodeStatistics(BaseModel):
 class RecordingMetadata(BaseModel):
     """Metadata details for a recording.
 
-    Tags are kept in one order: QA tags in QAFailureReason order, then user
+    Tags are kept in one order: QA tags in RecordingQAFailureReason order, then user
     tags in the order they were added.
 
     Attributes:
