@@ -18,6 +18,7 @@ from neuracore_types.qa.qa import (
     RECORDING_QA_FAILURE_REASON_DESCRIPTIONS,
     RecordingQAFailureReason,
     RecordingQAFinding,
+    RecordingQATag,
 )
 from neuracore_types.utils.pydantic_to_ts import (
     REQUIRED_WITH_DEFAULT_FLAG,
@@ -31,6 +32,7 @@ _WHITESPACE_RUN = re.compile(r"\s+")
 _TAG_NAME_SEPARATOR = "-"
 _FORBIDDEN_CHARACTERS = {","}
 _CONTROL_CHARACTER_CATEGORY = "Cc"
+_DUPLICATE_TAG_NAMES_MESSAGE = "Tag names of a recording must be unique"
 _QA_TAG_NAMES = {reason.value for reason in RecordingQAFailureReason}
 _QA_TAG_RANK = {
     reason.value: rank for rank, reason in enumerate(RecordingQAFailureReason)
@@ -198,15 +200,17 @@ class RecordingTagRequest(BaseModel):
         return normalize_user_tag_name(name)
 
 
-def qa_tags_from_findings(findings: list[RecordingQAFinding]) -> list[RecordingTag]:
+def recording_qa_tags_from_findings(
+    findings: list[RecordingQAFinding],
+) -> list[RecordingQATag]:
     """Group QA findings into one QA tag per failure reason.
 
     Args:
         findings: QA findings of one recording.
 
     Returns:
-        The QA tags in RecordingQAFailureReason declaration order. Each tag keeps its
-        findings in input order.
+        The QA tags in RecordingQAFailureReason declaration order. Each tag
+        keeps its findings in input order.
     """
     findings_by_reason: dict[RecordingQAFailureReason, list[RecordingQAFinding]] = {
         reason: [] for reason in RecordingQAFailureReason
@@ -214,32 +218,92 @@ def qa_tags_from_findings(findings: list[RecordingQAFinding]) -> list[RecordingT
     for finding in findings:
         findings_by_reason[finding.reason].append(finding)
     return [
-        RecordingTag(
-            name=reason.value, source=RecordingTagSource.QA, findings=reason_findings
-        )
+        RecordingQATag(reason=reason, findings=reason_findings)
         for reason, reason_findings in findings_by_reason.items()
         if reason_findings
     ]
 
 
-def to_stored_tags(tags: list[RecordingTag]) -> list[RecordingTag]:
-    """Return the tags in the order a recording stores them.
+def check_user_tag_names(names: list[str]) -> list[str]:
+    """Return the user tag names of a recording if they are valid.
 
-    QA tags come first in RecordingQAFailureReason order, then user tags in their
-    given order.
+    Args:
+        names: User tag names of one recording.
+
+    Returns:
+        The names in their given order.
+
+    Raises:
+        ValueError: If a name is not normalized or two names are the same.
+    """
+    for name in names:
+        if name != normalize_user_tag_name(name):
+            raise ValueError(f"User tag name {name!r} is not normalized")
+    if len(names) != len(set(names)):
+        raise ValueError(_DUPLICATE_TAG_NAMES_MESSAGE)
+    return names
+
+
+def sort_qa_tags(qa_tags: list[RecordingQATag]) -> list[RecordingQATag]:
+    """Return the QA tags of a recording in RecordingQAFailureReason order.
+
+    Args:
+        qa_tags: QA tags of one recording.
+
+    Returns:
+        The tags in RecordingQAFailureReason declaration order.
+
+    Raises:
+        ValueError: If two tags have the same reason.
+    """
+    if len(qa_tags) != len({tag.reason for tag in qa_tags}):
+        raise ValueError(_DUPLICATE_TAG_NAMES_MESSAGE)
+    return sorted(qa_tags, key=lambda tag: _QA_TAG_RANK[tag.reason.value])
+
+
+def combine_recording_tags(
+    user_tags: list[str], qa_tags: list[RecordingQATag]
+) -> list[RecordingTag]:
+    """Return the tags of a recording as one list, with the QA tags first.
+
+    Args:
+        user_tags: User tag names of one recording.
+        qa_tags: QA tags of one recording.
+
+    Returns:
+        One tag for each QA tag and each user tag name.
+    """
+    return [
+        *(
+            RecordingTag(
+                name=tag.reason.value,
+                source=RecordingTagSource.QA,
+                findings=tag.findings,
+            )
+            for tag in qa_tags
+        ),
+        *(
+            RecordingTag(name=name, source=RecordingTagSource.USER)
+            for name in user_tags
+        ),
+    ]
+
+
+def split_recording_tags(
+    tags: list[RecordingTag],
+) -> tuple[list[str], list[RecordingQATag]]:
+    """Split the tags of a recording by who wrote them.
 
     Args:
         tags: Tags of one recording.
 
     Returns:
-        The tags in stored order.
-
-    Raises:
-        ValueError: If two tags have the same name.
+        The user tag names and the QA tags, each in their given order.
     """
-    names = [tag.name for tag in tags]
-    if len(names) != len(set(names)):
-        raise ValueError("Tag names of a recording must be unique")
-    qa_tags = [tag for tag in tags if tag.source == RecordingTagSource.QA]
-    user_tags = [tag for tag in tags if tag.source == RecordingTagSource.USER]
-    return [*sorted(qa_tags, key=lambda tag: _QA_TAG_RANK[tag.name]), *user_tags]
+    user_tags = [tag.name for tag in tags if tag.source == RecordingTagSource.USER]
+    qa_tags = [
+        RecordingQATag(reason=RecordingQAFailureReason(tag.name), findings=tag.findings)
+        for tag in tags
+        if tag.source == RecordingTagSource.QA
+    ]
+    return user_tags, qa_tags

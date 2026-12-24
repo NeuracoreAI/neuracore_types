@@ -20,12 +20,19 @@ from pydantic import (
 )
 from pydantic.config import JsonDict
 
-from neuracore_types.episode.recording_tags import RecordingTag, to_stored_tags
+from neuracore_types.episode.recording_tags import (
+    RecordingTag,
+    check_user_tag_names,
+    combine_recording_tags,
+    sort_qa_tags,
+    split_recording_tags,
+)
 from neuracore_types.import_session.import_session import (
     IMPORT_SESSION_ITEM_KEY_MAX_LENGTH,
 )
 from neuracore_types.nc_data import DataType, NCDataUnion
 from neuracore_types.nc_data.nc_data import DataItemStats, NCData
+from neuracore_types.qa.qa import RecordingQATag
 from neuracore_types.timestamps import (
     TimestampUs,
     microseconds_field_from,
@@ -45,6 +52,8 @@ CrossEmbodimentUnion = dict[str, EmbodimentUnion]
 
 NAME_MAX_LENGTH = 60
 NOTES_MAX_LENGTH = 1000
+
+_RECORDING_TAGS: TypeAdapter[list[RecordingTag]] = TypeAdapter(list[RecordingTag])
 
 
 class SynchronizedPoint(BaseModel):
@@ -239,13 +248,15 @@ class EpisodeStatistics(BaseModel):
 class RecordingMetadata(BaseModel):
     """Metadata details for a recording.
 
-    Tags are kept in one order: QA tags in RecordingQAFailureReason order, then user
-    tags in the order they were added.
-
     Attributes:
         name: Name of the recording.
         notes: Optional notes about the recording.
-        tags: Tags of the recording. Tag names are unique.
+        user_tags: Names of the tags that users gave the recording, in the order
+            they were added. The names are normalized and unique.
+        qa_tags: Tags that QA gave the recording, one per failure reason, in
+            RecordingQAFailureReason order.
+        tags: The QA tags, then the user tags. Input without user_tags and
+            qa_tags is read from this list.
         tag_names: Names of the tags. Input values are ignored.
     """
 
@@ -260,7 +271,10 @@ class RecordingMetadata(BaseModel):
         json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG,
         max_length=NOTES_MAX_LENGTH,
     )
-    tags: list[RecordingTag] = Field(
+    user_tags: list[str] = Field(
+        default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    qa_tags: list[RecordingQATag] = Field(
         default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
@@ -268,10 +282,33 @@ class RecordingMetadata(BaseModel):
         validate_assignment=True, json_schema_extra=fix_required_with_defaults
     )
 
-    @field_validator("tags")
+    @model_validator(mode="before")
     @classmethod
-    def _order_tags(cls, tags: list[RecordingTag]) -> list[RecordingTag]:
-        return to_stored_tags(tags)
+    def _split_tags(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or "user_tags" in data or "qa_tags" in data:
+            return data
+        if data.get("tags") is None:
+            return data
+        user_tags, qa_tags = split_recording_tags(
+            _RECORDING_TAGS.validate_python(data["tags"])
+        )
+        return {**data, "user_tags": user_tags, "qa_tags": qa_tags}
+
+    @field_validator("user_tags")
+    @classmethod
+    def _check_user_tags(cls, user_tags: list[str]) -> list[str]:
+        return check_user_tag_names(user_tags)
+
+    @field_validator("qa_tags")
+    @classmethod
+    def _sort_qa_tags(cls, qa_tags: list[RecordingQATag]) -> list[RecordingQATag]:
+        return sort_qa_tags(qa_tags)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def tags(self) -> list[RecordingTag]:
+        """The QA tags, then the user tags."""
+        return combine_recording_tags(self.user_tags, self.qa_tags)
 
     @computed_field  # type: ignore[prop-decorator]
     @property

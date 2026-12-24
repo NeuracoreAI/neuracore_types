@@ -11,13 +11,14 @@ from neuracore_types import (
     RecordingMetadata,
     RecordingQAFailureReason,
     RecordingQAFinding,
+    RecordingQATag,
     RecordingTag,
     RecordingTagCount,
     RecordingTagRequest,
     RecordingTagSource,
     is_qa_tag_name,
     normalize_user_tag_name,
-    qa_tags_from_findings,
+    recording_qa_tags_from_findings,
 )
 
 STILL_MID_EARLY = RecordingQAFinding(
@@ -66,10 +67,28 @@ def build_with_tags(tags):
     return RecordingMetadata(tags=tags)
 
 
-def assign_tags(tags):
+def build_with_split_tags(tags):
+    return RecordingMetadata(**split_tags(tags))
+
+
+def assign_split_tags(tags):
     metadata = RecordingMetadata()
-    metadata.tags = tags
+    for field, value in split_tags(tags).items():
+        setattr(metadata, field, value)
     return metadata
+
+
+def split_tags(tags):
+    return {
+        "user_tags": [
+            tag.name for tag in tags if tag.source == RecordingTagSource.USER
+        ],
+        "qa_tags": [
+            RecordingQATag(reason=tag.name, findings=tag.findings)
+            for tag in tags
+            if tag.source == RecordingTagSource.QA
+        ],
+    }
 
 
 @pytest.mark.parametrize(
@@ -140,15 +159,22 @@ def test_tag_rejects_names_and_findings_its_source_forbids(
 def test_qa_tags_from_findings_groups_by_reason_in_reason_order():
     findings = [STILL_MID_LATE, LARGE_GAPS, NEVER_MOVED, STILL_MID_EARLY]
 
-    assert qa_tags_from_findings(findings) == [
-        NEVER_MOVED_TAG,
-        LARGE_GAPS_TAG,
-        qa_tag(RecordingQAFailureReason.STILL_MID, STILL_MID_LATE, STILL_MID_EARLY),
+    assert recording_qa_tags_from_findings(findings) == [
+        RecordingQATag(
+            reason=RecordingQAFailureReason.NEVER_MOVED, findings=[NEVER_MOVED]
+        ),
+        RecordingQATag(
+            reason=RecordingQAFailureReason.LARGE_GAPS, findings=[LARGE_GAPS]
+        ),
+        RecordingQATag(
+            reason=RecordingQAFailureReason.STILL_MID,
+            findings=[STILL_MID_LATE, STILL_MID_EARLY],
+        ),
     ]
 
 
 def test_qa_tags_from_findings_returns_no_tags_for_no_findings():
-    assert qa_tags_from_findings([]) == []
+    assert recording_qa_tags_from_findings([]) == []
 
 
 def test_metadata_defaults_to_no_tags():
@@ -169,7 +195,9 @@ def test_metadata_ignores_legacy_status_fields_in_input():
     assert "qa_flag_reasons" not in metadata.model_dump()
 
 
-@pytest.mark.parametrize("make_metadata", [build_with_tags, assign_tags])
+@pytest.mark.parametrize(
+    "make_metadata", [build_with_tags, build_with_split_tags, assign_split_tags]
+)
 def test_tags_are_stored_with_qa_tags_first_in_reason_order(make_metadata):
     metadata = make_metadata([
         ZETA_TAG,
@@ -188,17 +216,31 @@ def test_tags_are_stored_with_qa_tags_first_in_reason_order(make_metadata):
         FLAGGED_TAG,
         ALPHA_TAG,
     ]
+    assert metadata.user_tags == ["zeta", "flagged", "alpha"]
+    assert [tag.reason for tag in metadata.qa_tags] == [
+        RecordingQAFailureReason.NEVER_MOVED,
+        RecordingQAFailureReason.LARGE_GAPS,
+        RecordingQAFailureReason.STILL_MID,
+    ]
 
 
-def test_user_tag_added_after_qa_tags_stays_after_them():
-    metadata = RecordingMetadata(tags=[LARGE_GAPS_TAG, ZETA_TAG])
+def test_split_tags_take_priority_over_the_combined_list():
+    metadata = RecordingMetadata.model_validate(
+        {"user_tags": ["zeta"], "tags": [ALPHA_TAG.model_dump()]}
+    )
 
-    reloaded = RecordingMetadata.model_validate({
-        **metadata.model_dump(),
-        "tags": [*metadata.model_dump()["tags"], ALPHA_TAG.model_dump()],
-    })
+    assert metadata.tags == [ZETA_TAG]
 
-    assert reloaded.tags == [LARGE_GAPS_TAG, ZETA_TAG, ALPHA_TAG]
+
+def test_metadata_reads_a_null_tag_list_as_no_tags():
+    assert RecordingMetadata.model_validate({"tags": None}).tags == []
+
+
+@pytest.mark.parametrize("name", ["Needs Review", "NEVER_MOVED"])
+def test_metadata_rejects_user_tags_that_are_not_normalized(name):
+    message = pydantic_message(NOT_NORMALIZED_MESSAGE.format(name=name))
+    with pytest.raises(ValidationError, match=message):
+        RecordingMetadata(user_tags=[name])
 
 
 @pytest.mark.parametrize(
@@ -224,17 +266,24 @@ SAME_NAME_TAG_PAIRS = [
 
 
 @pytest.mark.parametrize(("first", "second"), SAME_NAME_TAG_PAIRS)
-def test_metadata_rejects_duplicate_tag_names(first, second):
+@pytest.mark.parametrize("make_metadata", [build_with_tags, build_with_split_tags])
+def test_metadata_rejects_duplicate_tag_names(make_metadata, first, second):
     with pytest.raises(ValidationError, match=pydantic_message(UNIQUE_NAMES_MESSAGE)):
-        RecordingMetadata(tags=[first, second])
+        make_metadata([first, second])
 
 
-@pytest.mark.parametrize(("first", "second"), SAME_NAME_TAG_PAIRS)
-def test_assigning_duplicate_tag_names_is_rejected_and_keeps_tags(first, second):
+@pytest.mark.parametrize(
+    ("field", "duplicates"),
+    [
+        ("user_tags", ["needs-review", "needs-review"]),
+        ("qa_tags", split_tags([STILL_MID_TAG, STILL_MID_EARLY_TAG])["qa_tags"]),
+    ],
+)
+def test_assigning_duplicate_tags_is_rejected_and_keeps_tags(field, duplicates):
     metadata = RecordingMetadata(tags=[LARGE_GAPS_TAG, ZETA_TAG])
 
     with pytest.raises(ValueError, match=re.escape(UNIQUE_NAMES_MESSAGE)):
-        metadata.tags = [first, second]
+        setattr(metadata, field, duplicates)
 
     assert metadata.tags == [LARGE_GAPS_TAG, ZETA_TAG]
     assert metadata.tag_names == ["LARGE_GAPS", "zeta"]
@@ -262,9 +311,9 @@ def test_metadata_survives_a_dump_and_load_round_trip():
         (
             RecordingMetadata,
             "serialization",
-            {"name", "notes", "tags", "tag_names"},
+            {"name", "notes", "user_tags", "qa_tags", "tags", "tag_names"},
         ),
-        (RecordingMetadata, "validation", {"name", "notes", "tags"}),
+        (RecordingMetadata, "validation", {"name", "notes", "user_tags", "qa_tags"}),
         (RecordingTag, "serialization", {"name", "source", "findings"}),
         (
             RecordingTagCount,
