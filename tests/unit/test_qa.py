@@ -12,6 +12,7 @@ from neuracore_types import (
     RecordingQAFailureReason,
     RecordingQAFinding,
     RecordingQATag,
+    dataset_qa_tags_from_findings,
     is_qa_tag_name,
 )
 
@@ -91,3 +92,24 @@ def test_a_tag_rejects_a_finding_with_another_reason():
 def test_a_tag_needs_a_finding():
     with pytest.raises(ValidationError):
         DatasetQATag(reason=DatasetQAFailureReason.MISSING_DATA_TYPES, findings=[])
+
+
+def test_dataset_findings_group_into_one_tag_per_reason_in_display_order():
+    first_outlier = DATASET_FINDING
+    second_outlier = DatasetQAFinding(
+        reason=DatasetQAFailureReason.EPISODE_LENGTH_OUTLIER,
+        recording_ids=["recording-2"],
+    )
+    missing = DatasetQAFinding(reason=DatasetQAFailureReason.MISSING_DATA_TYPES)
+
+    tags = dataset_qa_tags_from_findings([first_outlier, missing, second_outlier])
+
+    assert tags == [
+        DatasetQATag(
+            reason=DatasetQAFailureReason.MISSING_DATA_TYPES, findings=[missing]
+        ),
+        DatasetQATag(
+            reason=DatasetQAFailureReason.EPISODE_LENGTH_OUTLIER,
+            findings=[first_outlier, second_outlier],
+        ),
+    ]
