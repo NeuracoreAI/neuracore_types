@@ -15,9 +15,9 @@ from pydantic import (
 from pydantic.config import JsonDict
 
 from neuracore_types.qa.qa import (
-    QA_FAILURE_REASON_DESCRIPTIONS,
-    QAFailureReason,
-    QAFinding,
+    RECORDING_QA_FAILURE_REASON_DESCRIPTIONS,
+    RecordingQAFailureReason,
+    RecordingQAFinding,
 )
 from neuracore_types.utils.pydantic_to_ts import (
     REQUIRED_WITH_DEFAULT_FLAG,
@@ -31,25 +31,27 @@ _WHITESPACE_RUN = re.compile(r"\s+")
 _TAG_NAME_SEPARATOR = "-"
 _FORBIDDEN_CHARACTERS = {","}
 _CONTROL_CHARACTER_CATEGORY = "Cc"
-_QA_TAG_NAMES = {reason.value for reason in QAFailureReason}
-_QA_TAG_RANK = {reason.value: rank for rank, reason in enumerate(QAFailureReason)}
+_QA_TAG_NAMES = {reason.value for reason in RecordingQAFailureReason}
+_QA_TAG_RANK = {
+    reason.value: rank for rank, reason in enumerate(RecordingQAFailureReason)
+}
 _QA_TAG_DESCRIPTIONS = {
     reason.value: description
-    for reason, description in QA_FAILURE_REASON_DESCRIPTIONS.items()
+    for reason, description in RECORDING_QA_FAILURE_REASON_DESCRIPTIONS.items()
 }
 
 
 def is_qa_tag_name(name: str) -> bool:
     """Return whether a tag name is a QA tag name.
 
-    QA tag names are QAFailureReason values. User tag names are lower case,
+    QA tag names are RecordingQAFailureReason values. User tag names are lower case,
     so the two sets of names never meet.
 
     Args:
         name: Tag name.
 
     Returns:
-        True when the name is a QAFailureReason value.
+        True when the name is a RecordingQAFailureReason value.
     """
     return name in _QA_TAG_NAMES
 
@@ -102,7 +104,7 @@ class RecordingTag(BaseModel):
     """A tag on a recording in a dataset.
 
     A user tag has a lower case name and no findings. A QA tag is named
-    after one QAFailureReason and holds the findings of that reason.
+    after one RecordingQAFailureReason and holds the findings of that reason.
 
     Attributes:
         name: Name of the tag. It identifies the tag.
@@ -112,7 +114,7 @@ class RecordingTag(BaseModel):
 
     name: str
     source: RecordingTagSource
-    findings: list[QAFinding] = Field(
+    findings: list[RecordingQAFinding] = Field(
         default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
@@ -196,18 +198,18 @@ class RecordingTagRequest(BaseModel):
         return normalize_user_tag_name(name)
 
 
-def qa_tags_from_findings(findings: list[QAFinding]) -> list[RecordingTag]:
+def qa_tags_from_findings(findings: list[RecordingQAFinding]) -> list[RecordingTag]:
     """Group QA findings into one QA tag per failure reason.
 
     Args:
         findings: QA findings of one recording.
 
     Returns:
-        The QA tags in QAFailureReason declaration order. Each tag keeps its
+        The QA tags in RecordingQAFailureReason declaration order. Each tag keeps its
         findings in input order.
     """
-    findings_by_reason: dict[QAFailureReason, list[QAFinding]] = {
-        reason: [] for reason in QAFailureReason
+    findings_by_reason: dict[RecordingQAFailureReason, list[RecordingQAFinding]] = {
+        reason: [] for reason in RecordingQAFailureReason
     }
     for finding in findings:
         findings_by_reason[finding.reason].append(finding)
@@ -223,7 +225,7 @@ def qa_tags_from_findings(findings: list[QAFinding]) -> list[RecordingTag]:
 def to_stored_tags(tags: list[RecordingTag]) -> list[RecordingTag]:
     """Return the tags in the order a recording stores them.
 
-    QA tags come first in QAFailureReason order, then user tags in their
+    QA tags come first in RecordingQAFailureReason order, then user tags in their
     given order.
 
     Args:
