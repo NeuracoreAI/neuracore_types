@@ -147,3 +147,24 @@ class DatasetQATag(QATag):
     """A QA tag on a dataset."""
 
     findings: list[DatasetQAFinding] = Field(min_length=1)
+
+
+def dataset_qa_tags_from_findings(
+    findings: list[DatasetQAFinding],
+) -> list[DatasetQATag]:
+    """Group QA findings into one QA tag per failure reason.
+
+    Args:
+        findings: QA findings of one dataset.
+
+    Returns:
+        The QA tags in the order their reasons first appear. Each tag keeps its
+        findings in input order.
+    """
+    findings_by_reason: dict[str, list[DatasetQAFinding]] = {}
+    for finding in findings:
+        findings_by_reason.setdefault(finding.reason, []).append(finding)
+    return [
+        DatasetQATag(reason=reason, findings=reason_findings)
+        for reason, reason_findings in findings_by_reason.items()
+    ]
