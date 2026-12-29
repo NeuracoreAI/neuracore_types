@@ -9,8 +9,8 @@ from neuracore_types import (
     FLAGGED_TAG_NAME,
     MAX_TAG_NAME_LENGTH,
     QAFailureReason,
-    QAFinding,
     RecordingMetadata,
+    RecordingQAFinding,
     RecordingTag,
     RecordingTagCount,
     RecordingTagRequest,
@@ -20,10 +20,10 @@ from neuracore_types import (
     qa_tags_from_findings,
 )
 
-STILL_MID_EARLY = QAFinding(reason=QAFailureReason.STILL_MID, start_time=1.0)
-STILL_MID_LATE = QAFinding(reason=QAFailureReason.STILL_MID, start_time=5.0)
-LARGE_GAPS = QAFinding(reason=QAFailureReason.LARGE_GAPS, start_time=3.0)
-NEVER_MOVED = QAFinding(reason=QAFailureReason.NEVER_MOVED)
+STILL_MID_EARLY = RecordingQAFinding(reason=QAFailureReason.STILL_MID, start_time=1.0)
+STILL_MID_LATE = RecordingQAFinding(reason=QAFailureReason.STILL_MID, start_time=5.0)
+LARGE_GAPS = RecordingQAFinding(reason=QAFailureReason.LARGE_GAPS, start_time=3.0)
+NEVER_MOVED = RecordingQAFinding(reason=QAFailureReason.NEVER_MOVED)
 
 FLAGGED_TAG = RecordingTag(name=FLAGGED_TAG_NAME, source=RecordingTagSource.USER)
 REVIEW_TAG = RecordingTag(name="needs-review", source=RecordingTagSource.USER)

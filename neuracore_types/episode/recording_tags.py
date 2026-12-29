@@ -17,7 +17,7 @@ from pydantic.config import JsonDict
 from neuracore_types.qa.qa import (
     QA_FAILURE_REASON_DESCRIPTIONS,
     QAFailureReason,
-    QAFinding,
+    RecordingQAFinding,
 )
 from neuracore_types.utils.pydantic_to_ts import (
     REQUIRED_WITH_DEFAULT_FLAG,
@@ -112,7 +112,7 @@ class RecordingTag(BaseModel):
 
     name: str
     source: RecordingTagSource
-    findings: list[QAFinding] = Field(
+    findings: list[RecordingQAFinding] = Field(
         default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
@@ -137,7 +137,7 @@ class RecordingTag(BaseModel):
             raise ValueError(f"QA tag name {self.name!r} is not a QA failure reason")
         if not self.findings:
             raise ValueError("A QA tag must have at least one finding")
-        if any(finding.reason.value != self.name for finding in self.findings):
+        if any(finding.reason != self.name for finding in self.findings):
             raise ValueError(
                 f"Every finding of QA tag {self.name} must have its reason"
             )
@@ -196,7 +196,7 @@ class RecordingTagRequest(BaseModel):
         return normalize_user_tag_name(name)
 
 
-def qa_tags_from_findings(findings: list[QAFinding]) -> list[RecordingTag]:
+def qa_tags_from_findings(findings: list[RecordingQAFinding]) -> list[RecordingTag]:
     """Group QA findings into one QA tag per failure reason.
 
     Args:
@@ -206,14 +206,14 @@ def qa_tags_from_findings(findings: list[QAFinding]) -> list[RecordingTag]:
         The QA tags in QAFailureReason declaration order. Each tag keeps its
         findings in input order.
     """
-    findings_by_reason: dict[QAFailureReason, list[QAFinding]] = {
-        reason: [] for reason in QAFailureReason
+    findings_by_reason: dict[str, list[RecordingQAFinding]] = {
+        reason.value: [] for reason in QAFailureReason
     }
     for finding in findings:
         findings_by_reason[finding.reason].append(finding)
     return [
         RecordingTag(
-            name=reason.value, source=RecordingTagSource.QA, findings=reason_findings
+            name=reason, source=RecordingTagSource.QA, findings=reason_findings
         )
         for reason, reason_findings in findings_by_reason.items()
         if reason_findings

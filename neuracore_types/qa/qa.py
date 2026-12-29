@@ -1,8 +1,10 @@
-"""Result types for recording QA checks."""
+"""Result types for recording and dataset QA checks."""
 
+from collections.abc import Sequence
 from enum import Enum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from neuracore_types.nc_data import DataType
 from neuracore_types.utils.pydantic_to_ts import (
@@ -12,7 +14,7 @@ from neuracore_types.utils.pydantic_to_ts import (
 
 
 class QAFailureReason(str, Enum):
-    """Reasons why a recording can fail QA.
+    """Reasons why a recording can fail a built-in QA check.
 
     The declaration order is the display order, most important first.
     """
@@ -53,15 +55,30 @@ class TraceIdentifier(BaseModel):
 
 
 class QAFinding(BaseModel):
+    """Base class of one QA failure at any QA level.
+
+    Attributes:
+        reason: Why the data failed QA. Findings with the same reason belong to
+            the same QA tag.
+        description: Human-readable description of the failure reason.
+    """
+
+    reason: str
+    description: str
+
+    model_config = ConfigDict(frozen=True, json_schema_extra=fix_required_with_defaults)
+
+
+class RecordingQAFinding(QAFinding):
     """One QA failure: why it failed, where in time, and optionally which trace.
 
     A recording that fails QA has one QA tag per failure reason. The findings
     of that reason are the evidence in the tag. ``start_time`` / ``end_time``
     are the failing interval when the check has one. ``trace`` is unset for
-    recording-wide findings.
+    recording-wide findings. A finding with a QAFailureReason takes the
+    description of that reason when it has none.
     """
 
-    reason: QAFailureReason
     start_time: float | None = Field(
         default=None, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
@@ -72,10 +89,61 @@ class QAFinding(BaseModel):
         default=None, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
 
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def description(self) -> str:
-        """Human-readable description of the failure reason."""
-        return QA_FAILURE_REASON_DESCRIPTIONS[self.reason]
+    @model_validator(mode="before")
+    @classmethod
+    def _describe_built_in_reason(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or data.get("description") is not None:
+            return data
+        for reason, description in QA_FAILURE_REASON_DESCRIPTIONS.items():
+            if data.get("reason") == reason:
+                return {**data, "description": description}
+        return data
 
-    model_config = ConfigDict(frozen=True, json_schema_extra=fix_required_with_defaults)
+
+class DatasetQAFinding(QAFinding):
+    """One QA failure of a dataset, and optionally the recording that causes it.
+
+    Attributes:
+        reason: Why the dataset failed QA. The dataset check defines it.
+        description: Human-readable description of the failure reason.
+        message: Human-readable details of this failure.
+        recording_id: Recording that causes the failure. Unset for a failure of
+            the dataset as a whole.
+    """
+
+    message: str
+    recording_id: str | None = Field(
+        default=None, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+
+
+class QATag(BaseModel):
+    """Base class of a tag that QA attaches to the data it checked.
+
+    Attributes:
+        reason: Failure reason that identifies the tag.
+        findings: Evidence behind the tag. Every finding has the tag reason.
+    """
+
+    reason: str
+    findings: Sequence[QAFinding] = Field(min_length=1)
+
+    model_config = ConfigDict(frozen=True)
+
+    @model_validator(mode="after")
+    def _check_finding_reasons(self) -> "QATag":
+        if any(finding.reason != self.reason for finding in self.findings):
+            raise ValueError("Every finding of a QA tag must have the tag reason")
+        return self
+
+
+class RecordingQATag(QATag):
+    """A QA tag on a recording."""
+
+    findings: list[RecordingQAFinding] = Field(min_length=1)
+
+
+class DatasetQATag(QATag):
+    """A QA tag on a dataset."""
+
+    findings: list[DatasetQAFinding] = Field(min_length=1)
