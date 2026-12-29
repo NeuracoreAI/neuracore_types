@@ -9,6 +9,7 @@ from neuracore_types import (
     QAFailureReason,
     RecordingQAFinding,
     RecordingQATag,
+    dataset_qa_tags_from_findings,
 )
 
 BUILT_IN_FINDING = RecordingQAFinding.model_validate(
@@ -81,3 +82,23 @@ def test_a_tag_rejects_a_finding_with_another_reason():
 def test_a_tag_needs_a_finding(tag_type):
     with pytest.raises(ValidationError):
         tag_type(reason=QAFailureReason.LARGE_GAPS, findings=[])
+
+
+def test_dataset_findings_group_into_one_tag_per_reason_in_input_order():
+    second_outlier = FINDING_OF_ONE_RECORDING.model_copy(
+        update={"recording_id": "recording-2"}
+    )
+
+    tags = dataset_qa_tags_from_findings(
+        [FINDING_OF_ONE_RECORDING, FINDING_OF_THE_WHOLE_DATASET, second_outlier]
+    )
+
+    assert tags == [
+        DatasetQATag(
+            reason="EPISODE_LENGTH_OUTLIER",
+            findings=[FINDING_OF_ONE_RECORDING, second_outlier],
+        ),
+        DatasetQATag(
+            reason="TOO_FEW_RECORDINGS", findings=[FINDING_OF_THE_WHOLE_DATASET]
+        ),
+    ]

@@ -3,10 +3,11 @@
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from neuracore_types.episode.episode import CrossEmbodimentDescription
 from neuracore_types.nc_data import DataType, NCDataStatsUnion
+from neuracore_types.qa.qa import DatasetQATag
 from neuracore_types.utils.pydantic_to_ts import (
     REQUIRED_WITH_DEFAULT_FLAG,
     fix_required_with_defaults,
@@ -242,7 +243,9 @@ class Dataset(BaseModel):
         created_at: Unix timestamp of dataset creation.
         modified_at: Unix timestamp of last modification.
         description: Optional description of the dataset.
-        tags: List of tags for categorizing the dataset.
+        user_tags: Tags that users gave the dataset.
+        qa_tags: Tags that dataset QA gave the dataset, one per failure reason.
+        tags: The user tags. Read as user_tags from input without user_tags.
         num_demonstrations: Total number of demonstrations.
         total_duration_seconds: Total duration of all demonstrations.
         size_bytes: Total size of all demonstrations.
@@ -276,7 +279,10 @@ class Dataset(BaseModel):
     created_at: float
     modified_at: float
     description: str | None = None
-    tags: list[str] = Field(
+    user_tags: list[str] = Field(
+        default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
+    qa_tags: list[DatasetQATag] = Field(
         default_factory=list, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
     )
     num_demonstrations: int = Field(
@@ -311,6 +317,21 @@ class Dataset(BaseModel):
     deleted: bool = Field(default=False, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
 
     model_config = ConfigDict(json_schema_extra=fix_required_with_defaults)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _user_tags_from_tags(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or "user_tags" in data:
+            return data
+        if data.get("tags") is None:
+            return data
+        return {**data, "user_tags": data["tags"]}
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def tags(self) -> list[str]:
+        """Tags that users gave the dataset."""
+        return self.user_tags
 
 
 class DatasetUpdateRequest(BaseModel):
