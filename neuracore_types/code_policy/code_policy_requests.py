@@ -14,6 +14,7 @@ from neuracore_types.nc_data import DataType
 from neuracore_types.training.training import PolicyRolloutsResponse
 
 MAX_CANDIDATES = 20
+MAX_CORRECTION_ROUNDS = 5
 MAX_HORIZON = 64
 ALLOWED_FREQUENCIES = frozenset(range(5, 101, 5))
 
@@ -32,7 +33,9 @@ class CodePolicyJobRequest(BaseModel):
             returned by a later read. Empty for Anthropic means the worker uses
             the Claude Code CLI login on the machine that runs the job. OpenAI
             and Qwen require a key.
-        candidate_count: How many programs to generate. At least one.
+        candidate_count: How many programs to generate in each round. At least one.
+        correction_rounds: How many correction rounds to run after the first
+            write when the worker checks fail. Zero skips correction.
         horizon: Action rows each prediction returns. At least one.
         frequency: Synchronization rate in Hz. One of 5, 10, ..., 100.
         input_data_types: Observation streams. At least one.
@@ -48,6 +51,7 @@ class CodePolicyJobRequest(BaseModel):
     effort: CodePolicyEffort | None = None
     api_key: str = ""
     candidate_count: int = Field(default=3, ge=1, le=MAX_CANDIDATES)
+    correction_rounds: int = Field(default=1, ge=0, le=MAX_CORRECTION_ROUNDS)
     horizon: int = Field(default=16, ge=1, le=MAX_HORIZON)
     frequency: int = 50
     input_data_types: list[DataType] = Field(min_length=1)

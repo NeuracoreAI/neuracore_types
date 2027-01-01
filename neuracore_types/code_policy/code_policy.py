@@ -74,7 +74,9 @@ class CodePolicyJob(BaseModel):
         provider: Which coding agent wrote the program.
         model: The provider's model id.
         effort: Claude reasoning effort. Empty keeps the model's own default.
-        candidate_count: How many programs were generated independently.
+        candidate_count: How many programs were generated in each round.
+        correction_rounds: How many correction rounds the job may run after
+            the first write when the worker checks fail.
         horizon: How many future action rows each prediction returns.
         frequency: Rate in Hz at which the demonstrations were synchronized.
         input_data_types: Observation streams the program may read.
@@ -102,6 +104,9 @@ class CodePolicyJob(BaseModel):
     model: str
     effort: CodePolicyEffort | None = None
     candidate_count: int
+    correction_rounds: int = Field(
+        default=1, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG
+    )
     horizon: int
     frequency: int = Field(default=50, json_schema_extra=REQUIRED_WITH_DEFAULT_FLAG)
     input_data_types: list[DataType]

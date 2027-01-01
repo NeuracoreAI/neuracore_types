@@ -10,3 +10,5 @@ Example: "This release adds support for multi-GPU training and improves streamin
 ## Summary
 
 <!-- Append your summary here -->
+
+Code policy jobs now carry `correction_rounds`, defaulting to 1. `candidate_count` is the number of programs written in each round, and its request default is 3.
