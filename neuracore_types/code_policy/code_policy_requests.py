@@ -14,7 +14,6 @@ from neuracore_types.nc_data import DataType
 from neuracore_types.training.training import PolicyRolloutsResponse
 
 MAX_CANDIDATES = 20
-MAX_CORRECTION_ROUNDS = 5
 MAX_HORIZON = 64
 ALLOWED_FREQUENCIES = frozenset(range(5, 101, 5))
 
@@ -33,9 +32,8 @@ class CodePolicyJobRequest(BaseModel):
             returned by a later read. Empty for Anthropic means the worker uses
             the Claude Code CLI login on the machine that runs the job. OpenAI
             and Qwen require a key.
-        candidate_count: How many programs to generate in each round. At least one.
-        correction_rounds: How many correction rounds to run after the first
-            write when the worker checks fail. Zero skips correction.
+        candidate_count: How many independent coding-agent sessions to run.
+            At least one.
         horizon: Action rows each prediction returns. At least one.
         frequency: Synchronization rate in Hz. One of 5, 10, ..., 100.
         input_data_types: Observation streams. At least one.
@@ -51,7 +49,6 @@ class CodePolicyJobRequest(BaseModel):
     effort: CodePolicyEffort | None = None
     api_key: str = ""
     candidate_count: int = Field(default=3, ge=1, le=MAX_CANDIDATES)
-    correction_rounds: int = Field(default=1, ge=0, le=MAX_CORRECTION_ROUNDS)
     horizon: int = Field(default=16, ge=1, le=MAX_HORIZON)
     frequency: int = 50
     input_data_types: list[DataType] = Field(min_length=1)
@@ -162,12 +159,15 @@ class CodePolicyRolloutImage(BaseModel):
         frame: The sync point's frame index.
         camera: Camera name.
         jpeg: Base64-encoded JPEG bytes.
+        epoch: The candidate that saw this frame. Zero keeps the older shared
+            folder used before each candidate saved its own playback.
     """
 
     recording_id: str
     frame: int
     camera: str
     jpeg: str
+    epoch: int = 0
 
 
 class CodePolicyOutputRequest(BaseModel):
@@ -183,6 +183,10 @@ class CodePolicyOutputRequest(BaseModel):
         fit_report: The checks, as JSON text.
         readme: The English account of goals, features, and limits.
         check_figures: PNG or JPEG bytes, base64, keyed by a checks/ path.
+        candidate: Which candidate wrote these files. Empty stores them only
+            as the job's current files.
+        held_out_error: Held-out action error once that candidate was scored.
+        error: Why that candidate was rejected, when it was.
     """
 
     policy_source: str | None = None
@@ -191,6 +195,9 @@ class CodePolicyOutputRequest(BaseModel):
     fit_report: str | None = None
     readme: str | None = None
     check_figures: dict[str, str] = Field(default_factory=dict)
+    candidate: int | None = None
+    held_out_error: float | None = None
+    error: str | None = None
 
 
 class CodePolicyCompleteRequest(BaseModel):
@@ -211,6 +218,8 @@ class CodePolicyCompleteRequest(BaseModel):
         rollout_images: The RGB frame each saved point saw, one JPEG per camera.
         check_figures: PNG or JPEG bytes, base64, keyed by a checks/ path.
             Empty when the checker saved no image.
+        programs: The files each scored candidate kept. Empty when the worker
+            stored them as the candidates finished.
     """
 
     status: Literal[CodePolicyJobStatus.COMPLETED, CodePolicyJobStatus.FAILED]
@@ -225,3 +234,4 @@ class CodePolicyCompleteRequest(BaseModel):
     rollouts: list[PolicyRolloutsResponse] = Field(default_factory=list)
     rollout_images: list[CodePolicyRolloutImage] = Field(default_factory=list)
     check_figures: dict[str, str] = Field(default_factory=dict)
+    programs: list[CodePolicyOutputRequest] = Field(default_factory=list)

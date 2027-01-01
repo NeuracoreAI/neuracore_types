@@ -74,9 +74,9 @@ class CodePolicyJob(BaseModel):
         provider: Which coding agent wrote the program.
         model: The provider's model id.
         effort: Claude reasoning effort. Empty keeps the model's own default.
-        candidate_count: How many programs were generated in each round.
-        correction_rounds: How many correction rounds the job may run after
-            the first write when the worker checks fail.
+        candidate_count: How many independent coding-agent sessions the job runs.
+        correction_rounds: Unused. Kept so jobs stored before the setting was
+            removed still load.
         horizon: How many future action rows each prediction returns.
         frequency: Rate in Hz at which the demonstrations were synchronized.
         input_data_types: Observation streams the program may read.
