@@ -17,10 +17,11 @@ class CodePolicyProvider(str, Enum):
     ANTHROPIC = "anthropic"
     OPENAI = "openai"
     QWEN = "qwen"
+    GROK = "grok"
 
 
 class CodePolicyEffort(str, Enum):
-    """How much a Claude model thinks while it writes a policy.
+    """How much a Claude or Grok model thinks while it writes a policy.
 
     Empty on a job means the model's own default.
     """
@@ -73,7 +74,8 @@ class CodePolicyJob(BaseModel):
         created_by: The user who created the job.
         provider: Which coding agent wrote the program.
         model: The provider's model id.
-        effort: Claude reasoning effort. Empty keeps the model's own default.
+        effort: Claude or Grok reasoning effort. Empty keeps the model's own
+            default.
         candidate_count: How many independent coding-agent sessions the job runs.
         correction_rounds: Unused. Kept so jobs stored before the setting was
             removed still load.

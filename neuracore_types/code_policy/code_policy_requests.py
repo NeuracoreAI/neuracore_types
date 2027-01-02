@@ -26,12 +26,14 @@ class CodePolicyJobRequest(BaseModel):
         dataset_id: Dataset the policy is compiled from.
         provider: Coding agent provider.
         model: The provider's model id.
-        effort: Claude reasoning effort. Empty keeps the model's own default.
-            OpenAI and Qwen ignore it.
+        effort: Claude or Grok reasoning effort. Empty keeps the model's own
+            default. OpenAI and Qwen ignore it.
         api_key: The provider key. Stored as an organization secret and never
             returned by a later read. Empty for Anthropic means the worker uses
-            the Claude Code CLI login on the machine that runs the job. OpenAI
-            and Qwen require a key.
+            the Claude Code CLI login on the machine that runs the job. Empty
+            for Grok means the Grok CLI login on that machine. A Grok key, when
+            given, is passed to the CLI as ``XAI_API_KEY``. OpenAI and Qwen
+            require a key.
         candidate_count: How many independent coding-agent sessions to run.
             At least one.
         horizon: Action rows each prediction returns. At least one.
@@ -64,7 +66,10 @@ class CodePolicyJobRequest(BaseModel):
     def _key_required_for_openai(self) -> "CodePolicyJobRequest":
         if self.frequency not in ALLOWED_FREQUENCIES:
             raise ValueError("Frequency must be from 5 to 100 Hz in steps of 5.")
-        if self.provider is not CodePolicyProvider.ANTHROPIC and not self.api_key:
+        if (
+            self.provider not in (CodePolicyProvider.ANTHROPIC, CodePolicyProvider.GROK)
+            and not self.api_key
+        ):
             raise ValueError("Enter the API key")
         return self
 
